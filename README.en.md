@@ -65,11 +65,22 @@ Requests time out after eight seconds and are cancelled when the section closes.
 
 ## Install
 
-Install it straight from GitHub through the plugin manager:
+For the stable release targeting DSH 0.3, enter the tagged GitHub source in
+**Plugins → Add plugin**:
 
 ```
-github:home-i/dsh-window-size
+github:home-i/dsh-window-size#v1.2.1
 ```
+
+Or enter the Release tarball URL directly:
+
+```text
+https://github.com/home-i/dsh-window-size/releases/download/v1.2.1/dsh-window-size-1.2.1.tgz
+```
+
+The packed installation does not depend on a local checkout. Moving or deleting
+the downloaded `.tgz` does not affect the installed copy. [Releases](https://github.com/home-i/dsh-window-size/releases)
+include the package and its SHA-256 checksum file.
 
 Or use **Plugins → Add plugin** with an absolute local checkout path or a `.tgz`
 package. The plugin manager records the source and enablement:
@@ -83,8 +94,8 @@ plugin row to reload it; refresh an open page if it still holds old client code.
 To switch from an old directory or tag, remove the old bundle in Plugins, then
 add the new directory or package. Saved sizes and preferences remain available
 after reinstalling. Keep `github:home-i/dsh-window-size#v1.1.2` for
-earlier DSH versions. The untagged GitHub source above installs the latest
-version from the main branch.
+earlier DSH versions. Use `github:home-i/dsh-window-size` only when you want to
+follow the latest development version from the main branch.
 
 > Do not replace that `link:` with a hand-made Windows junction and then run
 > `pnpm install`: pnpm removes the entry while installing, and Windows follows a
@@ -190,12 +201,20 @@ and locale changes. See [CHANGELOG.md](CHANGELOG.md) for release changes.
 
 ## Troubleshooting
 
-**`dsh: cannot resolve profile bundle "dsh-window-size"`** during a
-package-manager operation means the manifest listed the bundle while
-`node_modules/dsh-window-size` was missing or its link target held no
-`package.json`. The plugin manager's reconcile step resolves every listed
-dependency without a fallback (profile startup only skips and reports it), so
-restore the link or reinstall the bundle.
+**`dsh: cannot resolve profile bundle "dsh-window-size"`** means the profile
+still lists the bundle, but its package is unreadable. A common cause is moving
+or deleting a checkout after installing a local directory, leaving a broken
+`link:` dependency. Retrying dependency installation cannot restore missing source.
+
+In **Plugins**, find `dsh-window-size` (it may be marked as not running), choose
+**Remove**, then **Add plugin** with the `v1.2.1` Release package above. Saved sizes
+and preferences remain available. Refresh the page and open **Settings → Window size**.
+Local directory installations require keeping the directory and its `package.json`.
+
+If installation succeeds but activation still tries to open `index.js` under the
+deleted checkout, and re-enabling does not help, fully quit and relaunch DSH Desktop.
+The current Host may retain the old linked module path; refreshing the page only
+reloads the Client and cannot clear that Host cache.
 
 **The settings page says it is unavailable** — the page is running on a Host that
 is not the Desktop app, or `koffi`/`user32` could not be loaded. The reason is

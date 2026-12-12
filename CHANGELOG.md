@@ -6,12 +6,14 @@
 - 窗口状态、尺寸设置和窗口偏好分组显示；相关动作放在对应设置行，保留全部原有操作。
 - 按钮和输入框统一为 36px 高、主题灰底和标准圆角；开关采用与官方相同的尺寸、颜色与焦点反馈。
 - 为窄窗口提供控件换行；宽高输入支持回车应用，加载、错误和重试提示沿用同一页面样式。
+- 发布带版本标签的 GitHub Release 和独立 `.tgz` 安装包，附 SHA-256 校验文件；中英文安装说明补充失效本地 `link:` 的恢复步骤。
 
 English:
 
 - Match General Settings with the same page and group headings, themed cards, dividers, row spacing, and control geometry.
 - Group window status, size settings, and preferences, keeping every operation beside its related setting.
 - Use standard filled controls and switches, narrow-container wrapping, keyboard submission, and consistent loading and error feedback.
+- Ship a tagged GitHub Release with a standalone `.tgz` and SHA-256 checksum; document how to recover a broken local `link:` installation in both languages.
 
 ## 1.2.0
 

@@ -44,11 +44,19 @@
 
 ## 安装
 
-在桌面版 **插件 → 添加插件** 中填写 GitHub 地址：
+适用于 DSH 0.3 的稳定发布版：在桌面版 **插件 → 添加插件** 中填写带标签的 GitHub 地址：
 
 ```
-github:home-i/dsh-window-size
+github:home-i/dsh-window-size#v1.2.1
 ```
+
+也可以直接填写 Release 安装包地址：
+
+```text
+https://github.com/home-i/dsh-window-size/releases/download/v1.2.1/dsh-window-size-1.2.1.tgz
+```
+
+发布包不依赖本机源码目录，移动或删除下载后的 `.tgz` 不影响已安装的插件。[Releases](https://github.com/home-i/dsh-window-size/releases) 同时提供安装包和 SHA-256 校验文件。
 
 也可以在同一入口填写本地源码目录的绝对路径，或本地 `.tgz` 安装包路径。由插件管理器保存安装来源和启用状态。
 
@@ -58,7 +66,7 @@ C:\path\to\dsh-window-size
 
 本地目录安装会链接该目录。修改源码后，在插件管理器重新启用对应插件行以触发重新加载；已打开的页面如果仍保留旧版代码，刷新页面后再打开设置。
 
-从 1.1.x 的其他目录或旧标签升级时，先在插件页卸载旧包，再添加新目录或安装包；插件管理器不删除本插件保存的尺寸记录和开关，重新安装后会继续使用。上面的无标签地址安装主分支的最新版本；较早的 DSH 版本请使用 `github:home-i/dsh-window-size#v1.1.2`。
+从其他目录或旧标签升级时，先在插件页移除旧包，再添加上面的发布版地址或安装包；插件管理器不删除本插件保存的尺寸记录和开关，重新安装后会继续使用。需要跟随开发版时使用 `github:home-i/dsh-window-size`；较早的 DSH 版本请使用 `github:home-i/dsh-window-size#v1.1.2`。
 
 > 不要把这个 `link:` 换成手工建的 Windows junction 再执行 `pnpm install`：pnpm 安装时会移除该条目，而 Windows 会顺着 junction 进入目标目录，导致源码目录被清空。
 
@@ -144,7 +152,11 @@ npm pack --pack-destination artifacts
 
 ## 常见问题
 
-**包管理器操作时报 `dsh: cannot resolve profile bundle "dsh-window-size"`**：说明 manifest 里列了这个 bundle，但 `node_modules/dsh-window-size` 不存在、或其链接目标里没有 `package.json`。插件管理器的 reconcile 阶段对所有已列依赖都会严格解析、没有兜底（而启动时只是跳过并报告），补回链接或重装 bundle 即可恢复。
+**报 `dsh: cannot resolve profile bundle "dsh-window-size"`**：profile 仍记录了这个 bundle，但包已不可读取。常见原因是之前用本地目录安装，随后移动或删除了该目录，留下失效的 `link:` 依赖；仅重试安装依赖无法恢复已丢失的源码。
+
+在 **插件** 中找到 `dsh-window-size`（可能显示为未运行），先选择 **移除**，再通过 **添加插件** 安装上面的 `v1.2.1` 发布包。尺寸和开关记录会保留；完成后刷新页面，打开 **设置 → 窗口尺寸**。继续使用本地目录安装时，必须保留该目录及其 `package.json`。
+
+如果安装成功后仍报已删除的旧目录下 `index.js` 不存在，且重新启用仍无效，请完全退出并重新启动 DSH 桌面版。当前 Host 可能缓存了旧链接的模块路径，仅刷新页面不能清除 Host 缓存。
 
 **设置页显示不可用**：当前 Host 不是桌面版，或 `koffi` / `user32` 加载失败；具体原因会显示在提示下方。
 
