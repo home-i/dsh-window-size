@@ -18,6 +18,8 @@ centered, and change it from a settings page instead of dragging the frame.
   work area, so a window remembered on a bigger display still fits.
 - **Settings page**: `Settings → Window size` sets the size by hand, records the
   current window, re-centers, or resets to the default.
+- **DSH 0.3 support**: version 1.2.0 targets the 0.3 series from `0.3.0-rc.1` and
+  shows request failures with a Retry action.
 - On non-Desktop Hosts (`dsh` CLI, servers) the bundle loads but reports the
   settings page as unavailable.
 
@@ -39,6 +41,10 @@ remembered size **while the window is still hidden**, before the first paint.
 `Settings → Window size` is a `settings.section` entry. It shows the live size,
 the recorded size, and the last action (with a timestamp), and offers:
 
+Since 1.2.1, the page follows General Settings typography, cards, dividers, and
+controls, grouped into Window status, Size settings, and Window preferences.
+Press Enter in the size form to apply; controls wrap in narrow windows.
+
 | Control | Effect |
 |---|---|
 | Width / Height + **Apply and remember** | resizes the window now and stores that size |
@@ -52,35 +58,33 @@ the recorded size, and the last action (with a timestamp), and offers:
 The page never touches the window itself. It calls the Host half over a
 package-private RPC channel (`/dsh-window-size`) with
 `ctx.connection.rpc.call`, and the Host answers from the same controller that
-does the startup restore.
+does the startup restore. The plugin's configuration entry on the Plugins page
+opens the same section. Initial loading and request failures are visible; later
+read failures keep the previous values with a notice, cleared after recovery.
+Requests time out after eight seconds and are cancelled when the section closes.
 
 ## Install
 
 Install it straight from GitHub through the plugin manager:
 
 ```
-github:home-i/dsh-window-size#v1.1.2
+github:home-i/dsh-window-size
 ```
 
-Or, from the Desktop app's **Plugins** page, install the bundle from a local
-checkout. A checkout can also be linked into the Desktop profile:
+Or use **Plugins → Add plugin** with an absolute local checkout path or a `.tgz`
+package. The plugin manager records the source and enablement:
 
-```jsonc
-// ~/.dsh/profiles/desktop/package.json
-{
-  "dependencies": {
-    "dsh-window-size": "link:/path/to/dsh-window-size"
-  },
-  "dsh": {
-    "profile": {
-      "bundles": ["...", "dsh-window-size"]
-    }
-  }
-}
+```text
+C:\path\to\dsh-window-size
 ```
 
-The bundle then loads on the next launch, and edits to the checkout take effect
-without reinstalling.
+Local directory installs link the checkout. After editing it, re-enable its
+plugin row to reload it; refresh an open page if it still holds old client code.
+To switch from an old directory or tag, remove the old bundle in Plugins, then
+add the new directory or package. Saved sizes and preferences remain available
+after reinstalling. Keep `github:home-i/dsh-window-size#v1.1.2` for
+earlier DSH versions. The untagged GitHub source above installs the latest
+version from the main branch.
 
 > Do not replace that `link:` with a hand-made Windows junction and then run
 > `pnpm install`: pnpm removes the entry while installing, and Windows follows a
@@ -133,9 +137,10 @@ its size is kept and the new flags take their configured defaults.
 
 ## RPC contract
 
-The Host registers a prefix route on the Web carrier and admits each request
-through `connection.admit`, so only an authenticated page of the same Host can
-reach the window:
+The Host registers its private channel through
+`connection.rpc.handle('/dsh-window-size', handler)`. DSH owns authentication,
+request parsing, response envelopes, and disposal. The plugin additionally
+requires an owner Peer before dispatching an operation:
 
 ```
 POST /dsh-window-size/<endpoint>
@@ -146,9 +151,12 @@ content-type: application/json
 
 Endpoints: `status`, `apply` (`{width,height}`), `reapply`, `reset`, `center`,
 `remember`, `set-center` (`true|false`), `set-enabled` (`true|false`). Answers use
-the Connection `server-response` envelope; failures come back as
-`{ ok: false, error: { code, message, details } }` with HTTP 200, while a missing
-route, a non-POST request, or a failed admission is `404`/`405`/`401`.
+the Connection `server-response` envelope, with business failures returned as
+`{ ok: false, error: { code, message, details } }`. DSH handles transport errors.
+
+The `dsh_window_size` agent tool shares the same dispatcher and controller:
+`{"action":"status"}` reads status and
+`{"action":"apply","width":1440,"height":900}` applies and remembers a size.
 
 ## Files
 
@@ -156,7 +164,8 @@ route, a non-POST request, or a failed admission is `404`/`405`/`401`.
 |---|---|
 | `index.js` | Host plugin entry; starts the controller and the RPC channel, disposes both. |
 | `window-memory.js` | Controller: window lookup, restore, centering, resize tracking, page actions. |
-| `rpc.js` | Prefix route registration, admission, envelope parsing, endpoint dispatch. |
+| `rpc.js` | DSH RPC registration, owner checks, and shared operation dispatch. |
+| `tools.js` | Agent access to the same operations. |
 | `win32.js` | koffi bindings, DPI scale, monitor work area, window lookup. |
 | `state.js` | Atomic JSON record under the harness home. |
 | `client.js` | Settings page (`settings.section`), localized zh/en. |
@@ -165,8 +174,19 @@ route, a non-POST request, or a failed admission is `404`/`405`/`401`.
 ## Requirements
 
 - Windows 10/11 x64 or arm64.
-- The DeepSeek Harness **Desktop** app (the Host process of the Electron shell).
+- The DeepSeek Harness **Desktop** app, 0.3 series from `0.3.0-rc.1` (the Host process of the Electron shell).
   The window APIs are Win32-only, so the bundle is a no-op elsewhere.
+
+## Development checks
+
+```sh
+npm test
+npm pack --pack-destination artifacts
+```
+
+Plain JavaScript; no build step or bundled React copy is needed. Install in DSH
+and open `Settings → Window size` to verify failure/retry, recovery, resizing,
+and locale changes. See [CHANGELOG.md](CHANGELOG.md) for release changes.
 
 ## Troubleshooting
 
@@ -180,6 +200,14 @@ restore the link or reinstall the bundle.
 **The settings page says it is unavailable** — the page is running on a Host that
 is not the Desktop app, or `koffi`/`user32` could not be loaded. The reason is
 shown under the message.
+
+**The section shows only its title** — version 1.1.x hid errors from its initial
+status request. Upgrade to 1.2.0 and refresh the page to see the error and Retry.
+If the Plugins page still shows 1.1.x, check the installed directory or tag.
+
+**`invalid client-request message`** — the current request schema requires the
+`payload` key. Version 1.2.0 sends `payload: null` for argument-free operations;
+refresh the page after upgrading to load the updated client.
 
 **The window comes back at the wrong size** — check `last` in the state file: it
 records what the plugin asked for, what it achieved, the DPI scale, and the

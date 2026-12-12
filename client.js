@@ -12,7 +12,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useCallback, useEffect, useRef, useState } = React
+    const { useCallback, useEffect, useId, useRef, useState } = React
 
     /** Channel registered by the Host half. */
     const CHANNEL = '/dsh-window-size'
@@ -21,6 +21,9 @@ window.__ModuleLoader__.load({
 
     const ZH = {
       section: '窗口尺寸',
+      sizeGroup: '尺寸设置',
+      preferencesGroup: '窗口偏好',
+      statusGroup: '窗口状态',
       current: '当前窗口',
       recorded: '已记录尺寸',
       recordedDefault: '默认值',
@@ -32,17 +35,24 @@ window.__ModuleLoader__.load({
       remember: '记住当前尺寸',
       reapply: '重新应用',
       reset: '恢复默认',
+      defaultSize: '默认尺寸',
       centerTitle: '启动时居中',
-      centerHint: '开启后每次启动都把窗口水平、垂直居中于当前显示器；关闭则沿用上次位置。',
+      centerHint: '启动时在当前显示器的工作区水平、垂直居中。',
       centerNow: '立即居中',
+      centerNowHint: '将当前窗口移到工作区中央，保持尺寸不变。',
       enableTitle: '启用尺寸记忆',
-      enableHint: '关闭后不再恢复、也不再记录窗口尺寸，设置页仍可手动调整。',
+      enableHint: '自动记录调整后的尺寸，并在下次启动时恢复。',
       lastAction: '上次动作',
       minimum: '最小 {width} × {height}；超过当前显示器工作区的尺寸会被自动缩小。',
       unavailable: '此设置只在 DSH 桌面版中可用。',
       reason: '原因',
       never: '暂无记录',
       invalidSize: '请填写大于 0 的宽度和高度。',
+      loading: '正在读取窗口状态…',
+      loadFailed: '无法读取窗口状态',
+      refreshFailed: '无法更新窗口状态，当前显示上次读取结果。',
+      retry: '重试',
+      requestFailed: '请求失败。',
       busy: '处理中…',
       actRestore: '启动时恢复',
       actResize: '手动调整',
@@ -57,6 +67,9 @@ window.__ModuleLoader__.load({
 
     const EN = {
       section: 'Window size',
+      sizeGroup: 'Size settings',
+      preferencesGroup: 'Window preferences',
+      statusGroup: 'Window status',
       current: 'Current window',
       recorded: 'Remembered size',
       recordedDefault: 'default',
@@ -68,17 +81,24 @@ window.__ModuleLoader__.load({
       remember: 'Remember current size',
       reapply: 'Re-apply',
       reset: 'Restore default',
+      defaultSize: 'Default size',
       centerTitle: 'Center on launch',
-      centerHint: 'Centers the window horizontally and vertically on the current display at every launch; off keeps the last position.',
+      centerHint: 'Center horizontally and vertically in the current display’s work area on launch.',
       centerNow: 'Center now',
+      centerNowHint: 'Move the current window to the center without changing its size.',
       enableTitle: 'Enable size memory',
-      enableHint: 'When off, the window size is neither restored nor recorded; the page can still resize the window.',
+      enableHint: 'Remember manual size changes and restore them on the next launch.',
       lastAction: 'Last action',
       minimum: 'Minimum {width} × {height}; sizes larger than the current work area are reduced.',
       unavailable: 'This setting is only available in DSH Desktop.',
       reason: 'Reason',
       never: 'Nothing recorded yet',
       invalidSize: 'Enter a width and height greater than 0.',
+      loading: 'Reading window status…',
+      loadFailed: 'Could not read window status',
+      refreshFailed: 'Could not update window status. Showing the last received values.',
+      retry: 'Retry',
+      requestFailed: 'The request failed.',
       busy: 'Working…',
       actRestore: 'Restored at launch',
       actResize: 'Manual resize',
@@ -91,90 +111,122 @@ window.__ModuleLoader__.load({
       actDisabled: 'Memory disabled',
     }
 
-    const styles = {
-      wrap: { maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 14 },
-      card: {
-        background: 'var(--dsw-alias-bg-layer-1,#fff)',
-        border: '1px solid var(--dsw-alias-border-l2,#e5e7eb)',
-        borderRadius: 12,
-        padding: '14px 16px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-      },
-      title: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary,inherit)' },
-      row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-      label: { fontSize: 13, color: 'var(--dsw-alias-label-primary,inherit)' },
-      value: { fontSize: 13, color: 'var(--dsw-alias-label-secondary,#6b7280)', fontVariantNumeric: 'tabular-nums' },
-      hint: { fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary,#6b7280)' },
-      muted: { fontSize: 12, color: 'var(--dsw-alias-label-secondary,#6b7280)' },
-      error: { fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-state-error-primary,#dc2626)' },
-      inputs: { display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' },
-      field: { display: 'flex', flexDirection: 'column', gap: 4 },
-      input: {
-        font: 'inherit',
-        height: 32,
-        width: 92,
-        padding: '0 10px',
-        borderRadius: 8,
-        border: '1px solid var(--dsw-alias-border-l2,#d1d5db)',
-        background: 'var(--dsw-alias-bg-base,#fff)',
-        color: 'var(--dsw-alias-label-primary,inherit)',
-        fontVariantNumeric: 'tabular-nums',
-        boxSizing: 'border-box',
-      },
-      buttons: { display: 'flex', gap: 8, flexWrap: 'wrap' },
-      // The accent (`brand-primary`) is the theme's ink: near-black in the light
-      // theme, near-white in the dark one. Its readable partner is
-      // `label-primary-foreground` (#fff in light, #0f1115 in dark), never a
-      // hard-coded white — that is white-on-white in dark mode (1.05:1).
-      primary: {
-        font: 'inherit',
-        cursor: 'pointer',
-        border: 'none',
-        height: 32,
-        padding: '0 14px',
-        borderRadius: 999,
-        fontSize: 13,
-        fontWeight: 500,
-        background: 'var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,#4f6ef7))',
-        color: 'var(--dsw-alias-label-primary-foreground,#fff)',
-      },
-      button: {
-        font: 'inherit',
-        cursor: 'pointer',
-        height: 32,
-        padding: '0 14px',
-        borderRadius: 999,
-        fontSize: 13,
-        border: '1px solid var(--dsw-alias-border-l2,#d1d5db)',
-        background: 'var(--dsw-alias-bg-layer-1,#fff)',
-        color: 'var(--dsw-alias-label-primary,inherit)',
-      },
-      disabled: { opacity: 0.55, cursor: 'default' },
-      toggle: {
-        position: 'relative',
-        flexShrink: 0,
-        width: 36,
-        height: 20,
-        padding: 2,
-        border: 0,
-        borderRadius: 999,
-        cursor: 'pointer',
-        font: 'inherit',
-        boxSizing: 'border-box',
-        transition: 'background 120ms ease',
-      },
-      thumb: {
-        display: 'block',
-        width: 16,
-        height: 16,
-        borderRadius: '50%',
-        // A hairline shadow keeps the knob readable when the thumb and track sit
-        // close in the light theme (white thumb on the light idle track).
-        boxShadow: '0 1px 2px rgba(0,0,0,.24)',
-        transition: 'transform 120ms ease',
-      },
+    // Mirror the installed General Settings geometry and theme tokens. These
+    // selectors only address this component; no host DOM or private classes.
+    const CSS = `
+      .dws-page {
+        display: flex; flex-direction: column; gap: 28px;
+        width: 100%; min-width: 0; padding: 8px 0;
+        color: var(--dsw-alias-label-primary); container-type: inline-size;
+      }
+      .dws-page-title { margin: 0 0 -4px; font-size: 18px; line-height: 28px; font-weight: 500; }
+      .dws-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+      .dws-group-title { margin: 0; font-size: 13px; line-height: 22px; font-weight: 500; }
+      .dws-card {
+        min-width: 0; padding: 0 16px;
+        border: .5px solid var(--dsw-alias-settings-card-stroke);
+        border-radius: var(--dsw-radius-xl); background: var(--dsw-alias-settings-card-fill);
+      }
+      .dws-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 24px; min-width: 0; padding: 16px 0;
+        border-bottom: .5px solid var(--dsw-alias-border-l2);
+      }
+      .dws-row:last-child { border-bottom: 0; }
+      .dws-copy { flex: 1; min-width: 0; }
+      .dws-label { font-size: 14px; line-height: 20px; font-weight: 400; }
+      .dws-description {
+        margin-top: 4px; font-size: 12px; line-height: 18px;
+        color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+      }
+      .dws-controls { display: flex; align-items: center; justify-content: flex-end; flex: 0 1 auto; gap: 8px; flex-wrap: wrap; }
+      .dws-value { color: var(--dsw-alias-label-secondary); font-size: 14px; line-height: 22px; font-variant-numeric: tabular-nums; }
+      .dws-editor { display: block; }
+      .dws-size-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+      .dws-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      .dws-field-label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .dws-input {
+        box-sizing: border-box; width: 92px; min-width: 0; height: 36px; padding: 0 12px;
+        border: 0; border-radius: var(--dsw-radius-md);
+        background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary);
+        font-family: inherit; font-size: 14px; line-height: 22px; font-variant-numeric: tabular-nums;
+      }
+      .dws-multiply { display: flex; align-items: center; height: 36px; color: var(--dsw-alias-label-secondary); font-size: 14px; }
+      .dws-apply { margin-inline-start: auto; }
+      .dws-size-hint { margin-top: 12px; }
+      .dws-button {
+        box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+        min-height: 36px; max-width: 100%; padding: 7px 14px;
+        border: 0; border-radius: var(--dsw-radius-md);
+        background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary);
+        font-family: inherit; font-size: 14px; line-height: 22px; text-align: center; cursor: pointer;
+      }
+      .dws-button:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active); }
+      .dws-button:disabled, .dws-input:disabled { cursor: default; opacity: .4; }
+      .dws-toggle {
+        box-sizing: border-box; position: relative; flex: 0 0 auto;
+        width: 36px; height: 20px; padding: 2px; border: 0;
+        border-radius: 999px; corner-shape: round; background: var(--dsw-alias-border-l3); cursor: pointer;
+      }
+      .dws-toggle[aria-checked='true'] { background: var(--dsw-alias-brand-primary); }
+      .dws-toggle:disabled { cursor: default; opacity: .5; }
+      .dws-thumb {
+        display: block; width: 16px; height: 16px; border-radius: 50%; corner-shape: round;
+        background: var(--dsw-alias-switch-thumb); transition: transform 120ms ease;
+      }
+      .dws-toggle[aria-checked='true'] .dws-thumb {
+        background: var(--dsw-alias-label-primary-foreground); transform: translateX(16px);
+      }
+      .dws-button:focus-visible, .dws-input:focus-visible, .dws-toggle:focus-visible {
+        outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 2px;
+      }
+      .dws-feedback {
+        display: flex; flex-direction: column; gap: 10px; padding: 16px;
+        border: .5px solid var(--dsw-alias-settings-card-stroke); border-radius: var(--dsw-radius-xl);
+        background: var(--dsw-alias-settings-card-fill); font-size: 12px; line-height: 18px;
+      }
+      .dws-error { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
+      .dws-pending { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+      @media (hover: hover) {
+        .dws-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+      }
+      @container (max-width: 420px) {
+        .dws-row { gap: 16px; }
+        .dws-apply { margin-inline-start: 0; }
+        .dws-size-form { gap: 8px; }
+        .dws-input { width: 80px; }
+        .dws-controls { max-width: 50%; }
+      }
+      @container (max-width: 280px) {
+        .dws-row { flex-wrap: wrap; }
+        .dws-copy { flex-basis: 100%; }
+        .dws-controls { max-width: 100%; justify-content: flex-start; }
+        .dws-field, .dws-apply { flex: 1 0 100%; }
+        .dws-input, .dws-apply .dws-button { width: 100%; }
+        .dws-multiply { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { .dws-thumb { transition: none; } }
+    `
+
+    function Page({ title, busy, children }) {
+      return h('div', { className: 'dws-page', 'aria-busy': busy },
+        h('style', null, CSS),
+        h('h2', { className: 'dws-page-title' }, title),
+        children,
+      )
+    }
+
+    function Group({ title, children }) {
+      const headingId = useId()
+      return h('section', { className: 'dws-group', 'aria-labelledby': headingId },
+        h('h3', { className: 'dws-group-title', id: headingId }, title),
+        h('div', { className: 'dws-card' }, children),
+      )
+    }
+
+    function Button({ disabled, onClick, type = 'button', children }) {
+      return h('button', { className: 'dws-button', type, disabled, onClick }, children)
     }
 
     /**
@@ -182,32 +234,17 @@ window.__ModuleLoader__.load({
      * @param props - checked state, label, and change handler.
      * @returns the switch button.
      */
-    function Toggle({ checked, onToggle, disabled, label }) {
+    function Toggle({ checked, onToggle, disabled, label, describedBy }) {
       return h('button', {
         type: 'button',
         role: 'switch',
         'aria-checked': checked ? 'true' : 'false',
         'aria-label': label,
+        'aria-describedby': describedBy,
+        className: 'dws-toggle',
         disabled,
         onClick: onToggle,
-        style: {
-          ...styles.toggle,
-          background: checked
-            ? 'var(--dsw-alias-brand-primary,#4f6ef7)'
-            : 'var(--dsw-alias-state-idle-primary,#9aa3b2)',
-          ...(disabled ? styles.disabled : {}),
-        },
-      }, h('span', {
-        style: {
-          ...styles.thumb,
-          // Track and knob swap roles per state so the pair always contrasts:
-          // ON = ink track + foreground knob, OFF = idle track + switch thumb.
-          background: checked
-            ? 'var(--dsw-alias-label-primary-foreground,#fff)'
-            : 'var(--dsw-alias-switch-thumb,#fff)',
-          transform: checked ? 'translateX(16px)' : 'translateX(0)',
-        },
-      }))
+      }, h('span', { className: 'dws-thumb', 'aria-hidden': true }))
     }
 
     /**
@@ -215,8 +252,14 @@ window.__ModuleLoader__.load({
      * @param props - label and rendered value.
      * @returns the row.
      */
-    function Row({ label, children }) {
-      return h('div', { style: styles.row }, h('span', { style: styles.label }, label), children)
+    function Row({ label, description, descriptionId, children }) {
+      return h('div', { className: 'dws-row' },
+        h('div', { className: 'dws-copy' },
+          h('div', { className: 'dws-label' }, label),
+          description == null ? null : h('div', { className: 'dws-description', id: descriptionId }, description),
+        ),
+        children == null ? null : h('div', { className: 'dws-controls' }, children),
+      )
     }
 
     /**
@@ -235,45 +278,66 @@ window.__ModuleLoader__.load({
      * @returns the rendered page.
      */
     function WindowSizeSection({ call, t }) {
+      const controlId = useId()
       const [status, setStatus] = useState(null)
       const [width, setWidth] = useState('')
       const [height, setHeight] = useState('')
-      const [busy, setBusy] = useState(false)
-      const [error, setError] = useState(null)
+      const [pending, setPending] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [loadError, setLoadError] = useState(null)
+      const [actionError, setActionError] = useState(null)
+      const [reload, setReload] = useState(0)
       const seeded = useRef(false)
+      const hasStatus = useRef(false)
+      const actionRequest = useRef(null)
+      const revision = useRef(0)
 
       /** Send one request and unwrap the envelope. */
-      const request = useCallback(async (endpoint, payload) => {
-        const result = await call(endpoint, payload)
+      const request = useCallback(async (endpoint, payload, signal) => {
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(8000)].filter(Boolean))
+        const result = await call(endpoint, payload, bounded)
         if (result === null || typeof result !== 'object' || result.ok !== true) {
-          throw new Error(result?.error?.message ?? 'request failed')
+          throw new Error(result?.error?.message ?? t('requestFailed'))
         }
         return result.value
-      }, [call])
-
-      /** Refresh the snapshot without surfacing transient failures. */
-      const refresh = useCallback(async () => {
-        try {
-          setStatus(await request('status'))
-        } catch {
-          // The page polls; a transient failure must not clear the panel.
-        }
-      }, [request])
+      }, [call, t])
 
       useEffect(() => {
         let alive = true
-        const load = async () => {
+        let timer
+        let controller
+        const load = async (initial = false) => {
+          // Reads never overlap one another or supersede an in-flight action.
+          if (actionRequest.current !== null) {
+            timer = setTimeout(() => load(initial), 2000)
+            return
+          }
+          const observedRevision = revision.current
+          controller = new AbortController()
+          if (initial || !hasStatus.current) setLoading(true)
           try {
-            const next = await request('status')
-            if (alive) setStatus(next)
+            const next = await request('status', undefined, controller.signal)
+            if (alive && observedRevision === revision.current) {
+              hasStatus.current = true
+              setStatus(next)
+              setLoadError(null)
+            }
           } catch (cause) {
-            if (alive) setError(cause instanceof Error ? cause.message : String(cause))
+            if (alive && !controller.signal.aborted && observedRevision === revision.current) {
+              setLoadError(cause instanceof Error ? cause.message : String(cause))
+            }
+          } finally {
+            if (alive) {
+              setLoading(false)
+              timer = setTimeout(() => load(), 2000)
+            }
           }
         }
-        load()
-        const timer = setInterval(() => { if (alive) refresh() }, 2000)
-        return () => { alive = false; clearInterval(timer) }
-      }, [request, refresh])
+        load(true)
+        return () => { alive = false; clearTimeout(timer); controller?.abort() }
+      }, [request, reload])
+
+      useEffect(() => () => { actionRequest.current?.abort() }, [])
 
       useEffect(() => {
         if (seeded.current || status === null) return
@@ -286,11 +350,18 @@ window.__ModuleLoader__.load({
 
       /** Run one mutating request. */
       const act = async (endpoint, payload) => {
-        setBusy(true)
-        setError(null)
+        if (actionRequest.current !== null) return
+        const controller = new AbortController()
+        actionRequest.current = controller
+        revision.current += 1
+        setPending(endpoint)
+        setActionError(null)
         try {
-          const next = await request(endpoint, payload)
+          const next = await request(endpoint, payload, controller.signal)
+          controller.signal.throwIfAborted()
+          hasStatus.current = true
           setStatus(next)
+          setLoadError(null)
           if (endpoint === 'apply' || endpoint === 'reset' || endpoint === 'remember') {
             const base = next.current ?? next.recorded
             if (base) {
@@ -299,9 +370,11 @@ window.__ModuleLoader__.load({
             }
           }
         } catch (cause) {
-          setError(cause instanceof Error ? cause.message : String(cause))
+          if (!controller.signal.aborted) setActionError(cause instanceof Error ? cause.message : String(cause))
         } finally {
-          setBusy(false)
+          revision.current += 1
+          actionRequest.current = null
+          if (!controller.signal.aborted) setPending(null)
         }
       }
 
@@ -310,21 +383,38 @@ window.__ModuleLoader__.load({
         const nextWidth = Math.round(Number(width))
         const nextHeight = Math.round(Number(height))
         if (!Number.isFinite(nextWidth) || !Number.isFinite(nextHeight) || nextWidth <= 0 || nextHeight <= 0) {
-          setError(t('invalidSize'))
+          setActionError(t('invalidSize'))
           return
         }
         act('apply', { width: nextWidth, height: nextHeight })
       }
 
       if (status === null) {
-        return h('div', { style: styles.wrap }, h('div', { style: styles.muted }, busy ? t('busy') : t('section')))
+        return h(Page, { title: t('section'), busy: loading },
+          h('div', { className: 'dws-feedback' },
+            h('div', { role: 'status' }, loading ? t('loading') : t('loadFailed')),
+            loadError === null ? null : h('div', { className: 'dws-error', role: 'alert' }, loadError),
+            h('div', { className: 'dws-controls' }, h(Button, {
+              disabled: loading, onClick: () => setReload(value => value + 1),
+            }, t('retry'))),
+          ),
+        )
       }
 
+      const readFeedback = loadError === null ? null : h('div', { className: 'dws-feedback' },
+        h('div', { className: 'dws-error', role: 'alert' }, `${t('refreshFailed')} ${loadError}`),
+        h('div', { className: 'dws-controls' }, h(Button, {
+          disabled: loading || pending !== null,
+          onClick: () => setReload(value => value + 1),
+        }, loading ? t('loading') : t('retry'))),
+      )
+
       if (status.available !== true) {
-        return h('div', { style: styles.wrap },
-          h('div', { style: styles.card },
-            h('div', { style: styles.title }, t('unavailable')),
-            h('div', { style: styles.hint }, `${t('reason')}: ${status.reason ?? 'unknown'}`),
+        return h(Page, { title: t('section') },
+          readFeedback,
+          h('div', { className: 'dws-feedback' },
+            h('div', { className: 'dws-label' }, t('unavailable')),
+            h('div', { className: 'dws-description' }, `${t('reason')}: ${status.reason ?? 'unknown'}`),
           ),
         )
       }
@@ -344,118 +434,81 @@ window.__ModuleLoader__.load({
       const lastTime = last && typeof last.at === 'number'
         ? new Date(last.at).toLocaleString()
         : ''
-      const disabled = busy
+      const disabled = pending !== null
 
-      return h('div', { style: styles.wrap },
-        h('div', { style: styles.card },
+      const recordedValue = `${status.recorded.width} × ${status.recorded.height} · ${status.recordedSource === 'saved' ? t('recordedSaved') : t('recordedDefault')}`
+      const minimumId = `${controlId}-minimum`
+      const centerHintId = `${controlId}-center`
+      const memoryHintId = `${controlId}-memory`
+
+      return h(Page, { title: t('section'), busy: disabled },
+        readFeedback,
+        actionError === null ? null : h('div', { className: 'dws-error', role: 'alert' }, actionError),
+        pending === null ? null : h('div', { className: 'dws-pending', role: 'status' }, t('busy')),
+        h(Group, { title: t('statusGroup') },
           h(Row, { label: t('current') },
-            h('span', { style: styles.value }, current ? `${current.width} × ${current.height}` : '—'),
+            h('span', { className: 'dws-value' }, current ? `${current.width} × ${current.height}` : '—'),
           ),
-          h(Row, { label: t('recorded') },
-            h('span', { style: styles.value },
-              `${status.recorded.width} × ${status.recorded.height} · ${status.recordedSource === 'saved' ? t('recordedSaved') : t('recordedDefault')}`,
-            ),
+          h(Row, { label: t('recorded'), description: recordedValue },
+            h(Button, { disabled, onClick: () => act('remember') }, t('remember')),
+            h(Button, { disabled, onClick: () => act('reapply') }, t('reapply')),
           ),
-          h(Row, { label: t('lastAction') },
-            h('span', { style: styles.value }, lastTime === '' ? lastLabel : `${lastLabel} · ${lastTime}`),
-          ),
-        ),
-
-        h('div', { style: styles.card },
-          h('div', { style: styles.title }, t('sizeTitle')),
-          h('div', { style: styles.inputs },
-            h('label', { style: styles.field },
-              h('span', { style: styles.muted }, t('width')),
-              h('input', {
-                type: 'number',
-                min: 1,
-                step: 1,
-                value: width,
-                disabled,
-                onChange: event => setWidth(event.target.value),
-                style: styles.input,
-                'aria-label': t('width'),
-              }),
-            ),
-            h('span', { style: styles.muted }, '×'),
-            h('label', { style: styles.field },
-              h('span', { style: styles.muted }, t('height')),
-              h('input', {
-                type: 'number',
-                min: 1,
-                step: 1,
-                value: height,
-                disabled,
-                onChange: event => setHeight(event.target.value),
-                style: styles.input,
-                'aria-label': t('height'),
-              }),
-            ),
-          ),
-          h('div', { style: styles.buttons },
-            h('button', {
-              type: 'button',
-              disabled,
-              onClick: applyTyped,
-              style: { ...styles.primary, ...(disabled ? styles.disabled : {}) },
-            }, busy ? t('busy') : t('apply')),
-            h('button', {
-              type: 'button',
-              disabled,
-              onClick: () => act('remember'),
-              style: { ...styles.button, ...(disabled ? styles.disabled : {}) },
-            }, t('remember')),
-            h('button', {
-              type: 'button',
-              disabled,
-              onClick: () => act('reapply'),
-              style: { ...styles.button, ...(disabled ? styles.disabled : {}) },
-            }, t('reapply')),
-            h('button', {
-              type: 'button',
-              disabled,
-              onClick: () => act('reset'),
-              style: { ...styles.button, ...(disabled ? styles.disabled : {}) },
-            }, `${t('reset')} ${status.defaults.width} × ${status.defaults.height}`),
-          ),
-          h('div', { style: styles.hint },
-            format(t('minimum'), { width: status.minimum.width, height: status.minimum.height }),
+          h(Row, { label: t('lastAction'), description: lastTime || undefined },
+            h('span', { className: 'dws-value' }, lastLabel),
           ),
         ),
 
-        h('div', { style: styles.card },
-          h(Row, { label: t('centerTitle') },
+        h(Group, { title: t('sizeGroup') },
+          h('div', { className: 'dws-row dws-editor' },
+            h('div', { className: 'dws-label' }, t('sizeTitle')),
+            h('form', { className: 'dws-size-form', noValidate: true, onSubmit: event => { event.preventDefault(); applyTyped() } },
+              h('label', { className: 'dws-field' },
+                h('span', { className: 'dws-field-label' }, t('width')),
+                h('input', {
+                  className: 'dws-input', type: 'number', inputMode: 'numeric', min: 1, step: 1, required: true,
+                  value: width, disabled, onChange: event => setWidth(event.target.value),
+                  'aria-label': t('width'), 'aria-describedby': minimumId,
+                }),
+              ),
+              h('span', { className: 'dws-multiply', 'aria-hidden': true }, '×'),
+              h('label', { className: 'dws-field' },
+                h('span', { className: 'dws-field-label' }, t('height')),
+                h('input', {
+                  className: 'dws-input', type: 'number', inputMode: 'numeric', min: 1, step: 1, required: true,
+                  value: height, disabled, onChange: event => setHeight(event.target.value),
+                  'aria-label': t('height'), 'aria-describedby': minimumId,
+                }),
+              ),
+              h('div', { className: 'dws-apply' },
+                h(Button, { type: 'submit', disabled }, pending === 'apply' ? t('busy') : t('apply')),
+              ),
+            ),
+            h('div', { className: 'dws-description dws-size-hint', id: minimumId },
+              format(t('minimum'), { width: status.minimum.width, height: status.minimum.height }),
+            ),
+          ),
+          h(Row, { label: t('defaultSize'), description: `${status.defaults.width} × ${status.defaults.height}` },
+            h(Button, { disabled, onClick: () => act('reset') }, t('reset')),
+          ),
+        ),
+
+        h(Group, { title: t('preferencesGroup') },
+          h(Row, { label: t('enableTitle'), description: t('enableHint'), descriptionId: memoryHintId },
             h(Toggle, {
-              checked: status.center === true,
-              disabled,
-              label: t('centerTitle'),
-              onToggle: () => act('set-center', status.center !== true),
-            }),
-          ),
-          h('div', { style: styles.hint }, t('centerHint')),
-          h('div', { style: styles.buttons },
-            h('button', {
-              type: 'button',
-              disabled,
-              onClick: () => act('center'),
-              style: { ...styles.button, ...(disabled ? styles.disabled : {}) },
-            }, t('centerNow')),
-          ),
-        ),
-
-        h('div', { style: styles.card },
-          h(Row, { label: t('enableTitle') },
-            h(Toggle, {
-              checked: status.enabled === true,
-              disabled,
-              label: t('enableTitle'),
+              checked: status.enabled === true, disabled, label: t('enableTitle'), describedBy: memoryHintId,
               onToggle: () => act('set-enabled', status.enabled !== true),
             }),
           ),
-          h('div', { style: styles.hint }, t('enableHint')),
+          h(Row, { label: t('centerTitle'), description: t('centerHint'), descriptionId: centerHintId },
+            h(Toggle, {
+              checked: status.center === true, disabled, label: t('centerTitle'), describedBy: centerHintId,
+              onToggle: () => act('set-center', status.center !== true),
+            }),
+          ),
+          h(Row, { label: t('centerNow'), description: t('centerNowHint') },
+            h(Button, { disabled, onClick: () => act('center') }, t('centerNow')),
+          ),
         ),
-
-        error === null ? null : h('div', { style: styles.error }, error),
       )
     }
 
@@ -468,7 +521,9 @@ window.__ModuleLoader__.load({
        * @param ctx - plugin context.
        */
       apply(ctx) {
-        const call = (endpoint, payload) => ctx.connection.rpc.call(CHANNEL, endpoint, payload)
+        // Zod 4 requires the envelope's payload key even for argument-free
+        // actions. JSON.stringify drops undefined, so always send JSON null.
+        const call = (endpoint, payload = null, signal) => ctx.connection.rpc.call(CHANNEL, endpoint, payload, signal)
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'dsh-window-size: locale dictionaries')
         ctx.slots.inject('settings.section', () => ctx.slots.register({
@@ -476,7 +531,8 @@ window.__ModuleLoader__.load({
           id: 'window-size',
           order: 2,
           label: () => t('section'),
-          inject: () => ({ call, t }),
+          locale: NS,
+          inject: () => ({ call }),
         }, WindowSizeSection))
       },
     }

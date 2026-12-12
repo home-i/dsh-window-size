@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Window Size Memory",
-    "description": "Remembers the desktop window width and height across restarts, keeps it centered, and adds a settings page to set the size."
+    "title": "Window size memory",
+    "description": "Remembers the desktop window size across restarts and keeps it centered. Adjust it in Settings → Window size. Requires DSH 0.3.0-rc.1 or later in the 0.3 series on Windows."
   }
 }

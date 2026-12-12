@@ -1,6 +1,6 @@
 {
   "name": "dsh-window-size",
-  "version": "1.1.2",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "description": "记住 DeepSeek Harness 桌面版的窗口尺寸并在重启后恢复，默认水平垂直居中，并提供设置页手动调整。",
@@ -24,6 +24,12 @@
   "os": [
     "win32"
   ],
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -37,11 +43,13 @@
     "rpc.js",
     "win32.js",
     "state.js",
+    "tools.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "README.md",
     "README.en.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "dsh": {
@@ -53,7 +61,7 @@
       "inject": [
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-ui-slots",
-        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-locale"
       ]
     }

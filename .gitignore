@@ -3,6 +3,7 @@ node_modules/
 *.tmp
 .DS_Store
 Thumbs.db
+artifacts/
 
 # Local state written by the plugin when DSH_HOME points at the checkout.
 window-size.json

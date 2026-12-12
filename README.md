@@ -13,6 +13,7 @@
 - **默认居中**：每次启动都把窗口放在当前显示器工作区正中；可在设置页关闭，改为沿用上次位置。
 - **不会记错**：最大化、最小化、隐藏状态一律不记录，避免下次以超大尺寸打开；恢复时会按当前显示器工作区收缩，换显示器也能用。
 - **设置页**：`设置 → 窗口尺寸` 可手动设定尺寸、记住当前尺寸、立即居中、恢复默认。
+- **DSH 0.3 支持**：1.2.0 起适用于 `0.3.0-rc.1` 起的 0.3 系列；读取失败会显示具体错误和重试入口。
 - 在非桌面版 Host（`dsh` 命令行、服务器）上仍可加载，但设置页会提示不可用。
 
 ## 为什么必须做成 Host 插件
@@ -25,6 +26,8 @@
 
 `设置 → 窗口尺寸` 是一个 `settings.section` 条目。页面上会显示当前窗口尺寸、已记录尺寸和上次动作（含时间），并提供：
 
+1.2.1 起，页面沿用官方通用设置的标题、卡片、分隔行和控件样式，分为「窗口状态」「尺寸设置」「窗口偏好」。宽高输入后也可按回车应用，窄窗口下控件会自动换行。
+
 | 控件 | 作用 |
 |---|---|
 | 宽度 / 高度 + **应用并记住** | 立刻改变窗口尺寸并保存 |
@@ -35,33 +38,27 @@
 | **立即居中** | 只居中，不改尺寸 |
 | **启用尺寸记忆** 开关 | 关闭后既不恢复也不记录 |
 
-页面本身不碰窗口，它通过包私有 RPC 通道 `/dsh-window-size` 调用 Host 端，Host 端用与启动恢复同一个控制器来执行。
+页面本身不碰窗口，它通过包私有 RPC 通道 `/dsh-window-size` 调用 Host 端，Host 端用与启动恢复同一个控制器来执行。插件页中该插件对应的配置入口也会打开同一设置页。
+
+首次打开时显示「正在读取窗口状态…」。请求失败会显示错误并提供「重试」；后续刷新失败时保留上次数据并提示，恢复连接后自动清除读取错误。请求在 8 秒后超时，关闭设置页会取消页面请求。
 
 ## 安装
 
-直接从 GitHub 安装（插件管理器里填写）：
+在桌面版 **插件 → 添加插件** 中填写 GitHub 地址：
 
 ```
-github:home-i/dsh-window-size#v1.1.2
+github:home-i/dsh-window-size
 ```
 
-也可以在桌面版 **插件** 页里从本地目录安装。本地开发还可以把包链接进桌面版 profile：
+也可以在同一入口填写本地源码目录的绝对路径，或本地 `.tgz` 安装包路径。由插件管理器保存安装来源和启用状态。
 
-```jsonc
-// ~/.dsh/profiles/desktop/package.json
-{
-  "dependencies": {
-    "dsh-window-size": "link:/path/to/dsh-window-size"
-  },
-  "dsh": {
-    "profile": {
-      "bundles": ["...", "dsh-window-size"]
-    }
-  }
-}
+```text
+C:\path\to\dsh-window-size
 ```
 
-下次启动即生效，之后改动源码也不需要重装。
+本地目录安装会链接该目录。修改源码后，在插件管理器重新启用对应插件行以触发重新加载；已打开的页面如果仍保留旧版代码，刷新页面后再打开设置。
+
+从 1.1.x 的其他目录或旧标签升级时，先在插件页卸载旧包，再添加新目录或安装包；插件管理器不删除本插件保存的尺寸记录和开关，重新安装后会继续使用。上面的无标签地址安装主分支的最新版本；较早的 DSH 版本请使用 `github:home-i/dsh-window-size#v1.1.2`。
 
 > 不要把这个 `link:` 换成手工建的 Windows junction 再执行 `pnpm install`：pnpm 安装时会移除该条目，而 Windows 会顺着 junction 进入目标目录，导致源码目录被清空。
 
@@ -105,7 +102,7 @@ Loader 行里配置首次启动的默认值：
 
 ## RPC 约定
 
-Host 在 Web carrier 上注册前缀路由，每个请求都先过 `connection.admit`，因此只有本 Host 的已认证页面能操作窗口：
+Host 通过 `connection.rpc.handle('/dsh-window-size', handler)` 注册独立通道。DSH 负责路由认证、请求解析和响应信封，插件还检查准入 Peer 必须是 Host owner：
 
 ```
 POST /dsh-window-size/<endpoint>
@@ -114,7 +111,9 @@ content-type: application/json
 { "type": "client-request", "rpcId": "…", "method": "<endpoint>", "payload": … }
 ```
 
-端点：`status`、`apply`（`{width,height}`）、`reapply`、`reset`、`center`、`remember`、`set-center`（`true|false`）、`set-enabled`（`true|false`）。返回使用 Connection 的 `server-response` 信封；业务失败以 HTTP 200 + `{ ok: false, error: { code, message, details } }` 返回，而路由不存在、非 POST、认证失败分别是 `404` / `405` / `401`。
+端点：`status`、`apply`（`{width,height}`）、`reapply`、`reset`、`center`、`remember`、`set-center`（`true|false`）、`set-enabled`（`true|false`）。返回使用 Connection 的 `server-response` 信封；业务失败以 `{ ok: false, error: { code, message, details } }` 返回。认证和传输错误由 DSH 处理。
+
+Agent 可以通过 `dsh_window_size` 工具执行相同操作，例如 `{"action":"status"}` 只读状态，`{"action":"apply","width":1440,"height":900}` 调整并记录。工具与设置页共用操作分发器和控制器。
 
 ## 文件
 
@@ -122,7 +121,8 @@ content-type: application/json
 |---|---|
 | `index.js` | Host 插件入口；启动控制器与 RPC，并负责释放 |
 | `window-memory.js` | 控制器：查找窗口、恢复、居中、跟踪缩放、处理页面动作 |
-| `rpc.js` | 前缀路由注册、认证、信封解析、端点分发 |
+| `rpc.js` | DSH RPC 注册、owner 检查、共用操作分发 |
+| `tools.js` | Agent 工具，调用同一操作分发器 |
 | `win32.js` | koffi 绑定、DPI、显示器工作区、窗口查找 |
 | `state.js` | harness home 下的原子 JSON 记录 |
 | `client.js` | 设置页（`settings.section`），中英双语 |
@@ -131,13 +131,26 @@ content-type: application/json
 ## 环境要求
 
 - Windows 10/11 x64 或 arm64。
-- DeepSeek Harness **桌面版**（Electron shell 的 Host 进程）。窗口 API 是 Win32 的，其它环境不生效。
+- DeepSeek Harness **桌面版** `0.3.0-rc.1` 起的 0.3 系列（Electron shell 的 Host 进程）。窗口 API 是 Win32 的，其它环境不生效。
+
+## 开发验证
+
+```sh
+npm test
+npm pack --pack-destination artifacts
+```
+
+纯 JavaScript，无需构建，也不附带另一份 React。验证界面时，在 DSH 中安装并打开 `设置 → 窗口尺寸`；分别检查加载失败后的重试、恢复连接、尺寸应用和语言切换。发布变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 常见问题
 
 **包管理器操作时报 `dsh: cannot resolve profile bundle "dsh-window-size"`**：说明 manifest 里列了这个 bundle，但 `node_modules/dsh-window-size` 不存在、或其链接目标里没有 `package.json`。插件管理器的 reconcile 阶段对所有已列依赖都会严格解析、没有兜底（而启动时只是跳过并报告），补回链接或重装 bundle 即可恢复。
 
 **设置页显示不可用**：当前 Host 不是桌面版，或 `koffi` / `user32` 加载失败；具体原因会显示在提示下方。
+
+**有入口但只显示标题**：1.1.x 在首次 RPC 失败时隐藏了错误。升级到 1.2.0 后刷新页面，设置页会显示具体失败原因和「重试」。如果插件页仍显示 1.1.x，请检查是否仍安装了旧目录或旧标签。
+
+**`invalid client-request message`**：当前 DSH 的请求校验要求存在 `payload` 字段。1.2.0 对无参数操作统一发送 `payload: null`；若升级后仍看到此错误，刷新页面以加载新版前端。
 
 **窗口恢复后的尺寸不对**：查看状态文件里的 `last`，它记录了请求值、实际达成值、DPI 缩放与窗口标题。
 

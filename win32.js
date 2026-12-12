@@ -20,16 +20,16 @@ export const SWP_NOZORDER = 0x0004
 export const SWP_NOACTIVATE = 0x0010
 /** Pick the monitor nearest the window. */
 export const MONITOR_DEFAULTTONEAREST = 2
-/**
- * Smallest width that identifies the application window. Electron creates it
- * at 1280 while the first-run onboarding window is a fixed 600 wide, so this
- * separates the two windows of one process without reading page state.
- */
-const APPLICATION_WINDOW_MIN_WIDTH = 1000
+/** Native frame flags distinguish the resizable main window from dialogs. */
+const GWL_STYLE = -16
+const WS_THICKFRAME = 0x00040000
+const GW_OWNER = 4
 /** Class name Electron gives every BrowserWindow. */
 const ELECTRON_WINDOW_CLASS = 'Chrome_WidgetWin_1'
 /** Assumed scale for a window whose DPI cannot be read. */
 const BASE_DPI = 96
+/** Survives module replacement and repeated plugin activations in one Host. */
+const API_CACHE = Symbol.for('dsh-window-size.win32.v1')
 
 /**
  * Whether this process is the Desktop shell's Host child.
@@ -46,19 +46,27 @@ export function isDesktopHost() {
  * @returns window operations, or undefined when koffi or user32 is unavailable.
  */
 export function loadWindowApi() {
+  if (globalThis[API_CACHE] !== undefined) return globalThis[API_CACHE]
   const require = createRequire(process.argv[1] ?? import.meta.url)
   const koffi = require('koffi')
   const user32 = koffi.load('user32.dll')
 
-  const RECT = koffi.struct('DshWindowRect', {
+  // A pre-1.2 activation may already have registered these types. Resolve them
+  // first so upgrading in a running Host also avoids duplicate-name errors.
+  function struct(name, fields) {
+    try { return koffi.type(name) } catch { return koffi.struct(name, fields) }
+  }
+  const RECT = struct('DshWindowRect', {
     left: 'int32', top: 'int32', right: 'int32', bottom: 'int32',
   })
-  const MONITORINFO = koffi.struct('DshMonitorInfo', {
+  const MONITORINFO = struct('DshMonitorInfo', {
     cbSize: 'uint32', rcMonitor: RECT, rcWork: RECT, dwFlags: 'uint32',
   })
 
   const FindWindowExW = user32.func('void * __stdcall FindWindowExW(void *parent, void *after, const char16_t *cls, const char16_t *title)')
   const GetWindowThreadProcessId = user32.func('uint32_t __stdcall GetWindowThreadProcessId(void *hwnd, _Out_ uint32_t *pid)')
+  const GetWindow = user32.func('void * __stdcall GetWindow(void *hwnd, uint32_t command)')
+  const GetWindowLongW = user32.func('int32_t __stdcall GetWindowLongW(void *hwnd, int index)')
   const GetWindowTextLengthW = user32.func('int __stdcall GetWindowTextLengthW(void *hwnd)')
   const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(void *hwnd, _Out_ uint16_t *buffer, int max)')
   const GetWindowRect = user32.func('bool __stdcall GetWindowRect(void *hwnd, _Out_ DshWindowRect *rect)')
@@ -152,14 +160,25 @@ export function loadWindowApi() {
    */
   function findApplicationWindow(pid) {
     let hwnd = null
+    let candidate = null
     for (;;) {
       hwnd = FindWindowExW(null, hwnd, ELECTRON_WINDOW_CLASS, null)
-      if (!hwnd) return null
+      if (!hwnd) return candidate
       const owner = [0]
       GetWindowThreadProcessId(hwnd, owner)
       if (owner[0] !== pid) continue
+      // The welcome window is fixed-size; sign-in windows have an owner.
+      // Neither should be mistaken for the main window during a hot reload.
+      if (GetWindow(hwnd, GW_OWNER)) continue
+      if ((GetWindowLongW(hwnd, GWL_STYLE) & WS_THICKFRAME) === 0) continue
       const rect = bounds(hwnd)
-      if (rect && rect.width >= APPLICATION_WINDOW_MIN_WIDTH) return hwnd
+      if (!rect) continue
+      const scale = dpiScale(hwnd)
+      if (rect.width / scale < 520 || rect.height / scale < 600) continue
+      // Avoid choosing another resizable top-level window (for example an
+      // undocked DevTools window) when the process exposes several candidates.
+      if (candidate !== null) return null
+      candidate = hwnd
     }
   }
 
@@ -176,7 +195,7 @@ export function loadWindowApi() {
     return buffer.toString('utf16le', 0, length * 2)
   }
 
-  return {
+  const api = {
     findApplicationWindow,
     bounds,
     dpiScale,
@@ -187,4 +206,6 @@ export function loadWindowApi() {
     isMaximized: hwnd => Boolean(IsZoomed(hwnd)),
     isMinimized: hwnd => Boolean(IsIconic(hwnd)),
   }
+  globalThis[API_CACHE] = api
+  return api
 }

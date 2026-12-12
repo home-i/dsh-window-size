@@ -8,6 +8,7 @@
  */
 import { createWindowMemory } from './window-memory.js'
 import { installWindowRpc } from './rpc.js'
+import { installWindowTool } from './tools.js'
 
 export const name = 'dsh-window-size'
 
@@ -33,11 +34,9 @@ export function apply(ctx, config) {
     center: config?.center,
     enabled: config?.enabled,
   }, logger)
-  const disposeRpc = installWindowRpc(ctx, controller, logger)
-  ctx.effect(() => () => {
-    disposeRpc?.()
-    controller.dispose()
-  }, 'dsh-window-size: remembered window size and settings page')
+  ctx.effect(() => () => controller.dispose(), 'dsh-window-size: remembered window size')
+  installWindowRpc(ctx, controller)
+  ctx.inject(['tools'], (toolCtx) => installWindowTool(toolCtx, controller))
 }
 
 /**

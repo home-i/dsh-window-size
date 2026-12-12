@@ -293,10 +293,12 @@ export function createWindowMemory(options = {}, logger = console) {
    * @returns the window handle.
    * @throws when no window exists yet.
    */
-  async function ensureWindow(waitMs = RPC_WAIT_MS) {
+  async function ensureWindow(signal, waitMs = RPC_WAIT_MS) {
+    signal?.throwIfAborted()
     if (!desktop) throw new Error('window control is unavailable on this Host')
     if (hwnd === undefined) {
-      await Promise.race([bootstrap, sleep(waitMs)])
+      await Promise.race([bootstrap, sleep(waitMs, undefined, { signal })])
+      signal?.throwIfAborted()
       hwnd = hwnd ?? api.findApplicationWindow(pid)
     }
     if (hwnd === undefined) throw new Error('the desktop window is not available yet')
@@ -326,7 +328,7 @@ export function createWindowMemory(options = {}, logger = console) {
         center: state.center,
         enabled: state.enabled,
         current: currentSize(),
-        defaults: { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT },
+        defaults: { ...fallback },
         minimum: { width: MIN_WIDTH, height: MIN_HEIGHT },
         last: state.last ?? null,
       }
@@ -337,9 +339,10 @@ export function createWindowMemory(options = {}, logger = console) {
      * @param size - requested size in CSS pixels.
      * @returns the status after the change.
      */
-    async apply(size) {
-      await ensureWindow()
+    async apply(size, signal) {
+      await ensureWindow(signal)
       await serialized(async () => {
+        signal?.throwIfAborted()
         const applied = place({ width: size.width, height: size.height })
         if (applied === null) throw new Error('no desktop window to resize')
         await persist('settings', 'apply')
@@ -351,25 +354,26 @@ export function createWindowMemory(options = {}, logger = console) {
      * Re-apply the recorded size with the current centering preference.
      * @returns the status after the change.
      */
-    async reapply() {
-      return controller.apply(state.size ?? fallback)
+    async reapply(signal) {
+      return controller.apply(state.size ?? fallback, signal)
     },
 
     /**
      * Apply the configured default size.
      * @returns the status after the change.
      */
-    async reset() {
-      return controller.apply(fallback)
+    async reset(signal) {
+      return controller.apply(fallback, signal)
     },
 
     /**
      * Center the window at its current size.
      * @returns the status after the change.
      */
-    async center() {
-      await ensureWindow()
+    async center(signal) {
+      await ensureWindow(signal)
       await serialized(async () => {
+        signal?.throwIfAborted()
         if (!desktop || !hwnd) throw new Error('no desktop window to center')
         const bounds = api.bounds(hwnd)
         if (!bounds) throw new Error('no desktop window to center')
@@ -386,9 +390,12 @@ export function createWindowMemory(options = {}, logger = console) {
      * Record the live window size.
      * @returns the status after the change.
      */
-    async remember() {
-      await ensureWindow()
-      await serialized(() => persist('settings', 'remember'))
+    async remember(signal) {
+      await ensureWindow(signal)
+      await serialized(() => {
+        signal?.throwIfAborted()
+        return persist('settings', 'remember')
+      })
       return controller.status()
     },
 
@@ -397,9 +404,10 @@ export function createWindowMemory(options = {}, logger = console) {
      * @param enabled - whether future restores center the window.
      * @returns the status after the change.
      */
-    async setCenter(enabled) {
-      await ensureWindow()
+    async setCenter(enabled, signal) {
+      await ensureWindow(signal)
       await serialized(async () => {
+        signal?.throwIfAborted()
         state = {
           ...state,
           center: enabled === true,
@@ -415,9 +423,10 @@ export function createWindowMemory(options = {}, logger = console) {
      * @param enabled - whether the feature is active.
      * @returns the status after the change.
      */
-    async setEnabled(enabled) {
-      await ensureWindow()
+    async setEnabled(enabled, signal) {
+      await ensureWindow(signal)
       await serialized(async () => {
+        signal?.throwIfAborted()
         state = {
           ...state,
           enabled: enabled === true,
@@ -438,4 +447,3 @@ export function createWindowMemory(options = {}, logger = console) {
 
   return controller
 }
-
