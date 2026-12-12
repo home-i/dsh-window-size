@@ -8,7 +8,7 @@
 ![宿主：DSH 桌面版](https://img.shields.io/badge/host-DSH%20Desktop-4f6ef7)
 ![许可证：MIT](https://img.shields.io/badge/license-MIT-green)
 
-- **首次启动**：没有记录时使用 **1440 × 900**，并居中。
+- **默认标准**：1.2.2 起使用 **1580 × 980**；没有记录时以此尺寸首次启动，并居中。
 - **每次手动调整**：自动记录，下次启动恢复。
 - **默认居中**：每次启动都把窗口放在当前显示器工作区正中；可在设置页关闭，改为沿用上次位置。
 - **不会记错**：最大化、最小化、隐藏状态一律不记录，避免下次以超大尺寸打开；恢复时会按当前显示器工作区收缩，换显示器也能用。
@@ -33,7 +33,7 @@
 | 宽度 / 高度 + **应用并记住** | 立刻改变窗口尺寸并保存 |
 | **记住当前尺寸** | 把你现在手动拖出来的尺寸存下来 |
 | **重新应用** | 用记录值再应用一次（含当前居中设置） |
-| **恢复默认** | 回到配置的默认 `1440 × 900` |
+| **恢复默认** | 回到配置的默认 `1580 × 980` |
 | **启动时居中** 开关 | 决定恢复时是否居中 |
 | **立即居中** | 只居中，不改尺寸 |
 | **启用尺寸记忆** 开关 | 关闭后既不恢复也不记录 |
@@ -47,13 +47,13 @@
 适用于 DSH 0.3 的稳定发布版：在桌面版 **插件 → 添加插件** 中填写带标签的 GitHub 地址：
 
 ```
-github:home-i/dsh-window-size#v1.2.1
+github:home-i/dsh-window-size#v1.2.2
 ```
 
 也可以直接填写 Release 安装包地址：
 
 ```text
-https://github.com/home-i/dsh-window-size/releases/download/v1.2.1/dsh-window-size-1.2.1.tgz
+https://github.com/home-i/dsh-window-size/releases/download/v1.2.2/dsh-window-size-1.2.2.tgz
 ```
 
 发布包不依赖本机源码目录，移动或删除下载后的 `.tgz` 不影响已安装的插件。[Releases](https://github.com/home-i/dsh-window-size/releases) 同时提供安装包和 SHA-256 校验文件。
@@ -80,8 +80,8 @@ Loader 行里配置首次启动的默认值：
     - id: dsh-window-size
       name: dsh-window-size
       config:
-        width: 1440        # 首次启动宽度，CSS 像素
-        height: 900        # 首次启动高度，CSS 像素
+        width: 1580        # 首次启动宽度，CSS 像素
+        height: 980        # 首次启动高度，CSS 像素
         center: true       # 每次恢复都居中
         enabled: true      # 是否启用恢复与记录
 ```
@@ -98,7 +98,7 @@ Loader 行里配置首次启动的默认值：
 
 ```json
 {
-  "size": { "width": 1440, "height": 900 },
+  "size": { "width": 1580, "height": 980 },
   "center": true,
   "enabled": true,
   "last": { "action": "restore", "source": "remembered", "at": 0 },
@@ -121,7 +121,7 @@ content-type: application/json
 
 端点：`status`、`apply`（`{width,height}`）、`reapply`、`reset`、`center`、`remember`、`set-center`（`true|false`）、`set-enabled`（`true|false`）。返回使用 Connection 的 `server-response` 信封；业务失败以 `{ ok: false, error: { code, message, details } }` 返回。认证和传输错误由 DSH 处理。
 
-Agent 可以通过 `dsh_window_size` 工具执行相同操作，例如 `{"action":"status"}` 只读状态，`{"action":"apply","width":1440,"height":900}` 调整并记录。工具与设置页共用操作分发器和控制器。
+Agent 可以通过 `dsh_window_size` 工具执行相同操作，例如 `{"action":"status"}` 只读状态，`{"action":"apply","width":1580,"height":980}` 调整并记录。工具与设置页共用操作分发器和控制器。
 
 ## 文件
 
@@ -154,7 +154,7 @@ npm pack --pack-destination artifacts
 
 **报 `dsh: cannot resolve profile bundle "dsh-window-size"`**：profile 仍记录了这个 bundle，但包已不可读取。常见原因是之前用本地目录安装，随后移动或删除了该目录，留下失效的 `link:` 依赖；仅重试安装依赖无法恢复已丢失的源码。
 
-在 **插件** 中找到 `dsh-window-size`（可能显示为未运行），先选择 **移除**，再通过 **添加插件** 安装上面的 `v1.2.1` 发布包。尺寸和开关记录会保留；完成后刷新页面，打开 **设置 → 窗口尺寸**。继续使用本地目录安装时，必须保留该目录及其 `package.json`。
+在 **插件** 中找到 `dsh-window-size`（可能显示为未运行），先选择 **移除**，再通过 **添加插件** 安装上面的 `v1.2.2` 发布包。尺寸和开关记录会保留；完成后刷新页面，打开 **设置 → 窗口尺寸**。继续使用本地目录安装时，必须保留该目录及其 `package.json`。
 
 如果安装成功后仍报已删除的旧目录下 `index.js` 不存在，且重新启用仍无效，请完全退出并重新启动 DSH 桌面版。当前 Host 可能缓存了旧链接的模块路径，仅刷新页面不能清除 Host 缓存。
 

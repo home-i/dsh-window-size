@@ -9,7 +9,7 @@ centered, and change it from a settings page instead of dragging the frame.
 ![host: DSH Desktop](https://img.shields.io/badge/host-DSH%20Desktop-4f6ef7)
 ![license: MIT](https://img.shields.io/badge/license-MIT-green)
 
-- **First launch**: no record yet → **1440 × 900**, centered.
+- **Standard default**: **1580 × 980** since 1.2.2; the first launch uses this size, centered, when no size is recorded.
 - **Every manual resize** is recorded and restored on the next launch.
 - **Centered by default**: each launch places the window in the middle of the
   current display's work area. Turn it off to keep the last position instead.
@@ -50,7 +50,7 @@ Press Enter in the size form to apply; controls wrap in narrow windows.
 | Width / Height + **Apply and remember** | resizes the window now and stores that size |
 | **Remember current size** | stores the size the window has right now |
 | **Re-apply** | applies the recorded size again, with the current centering |
-| **Restore default** | applies the configured default `1440 × 900` |
+| **Restore default** | applies the configured default `1580 × 980` |
 | **Center on launch** toggle | whether restores center the window |
 | **Center now** | centers the window without changing its size |
 | **Enable size memory** toggle | off = never restore and never record |
@@ -69,13 +69,13 @@ For the stable release targeting DSH 0.3, enter the tagged GitHub source in
 **Plugins → Add plugin**:
 
 ```
-github:home-i/dsh-window-size#v1.2.1
+github:home-i/dsh-window-size#v1.2.2
 ```
 
 Or enter the Release tarball URL directly:
 
 ```text
-https://github.com/home-i/dsh-window-size/releases/download/v1.2.1/dsh-window-size-1.2.1.tgz
+https://github.com/home-i/dsh-window-size/releases/download/v1.2.2/dsh-window-size-1.2.2.tgz
 ```
 
 The packed installation does not depend on a local checkout. Moving or deleting
@@ -111,8 +111,8 @@ The inserted Loader row carries the first-run defaults:
     - id: dsh-window-size
       name: dsh-window-size
       config:
-        width: 1440        # first-run width,  CSS pixels
-        height: 900        # first-run height, CSS pixels
+        width: 1580        # first-run width,  CSS pixels
+        height: 980        # first-run height, CSS pixels
         center: true       # center the window on every restore
         enabled: true      # restore and record at all
 ```
@@ -131,7 +131,7 @@ Electron's per-install `userData` directory:
 
 ```json
 {
-  "size": { "width": 1440, "height": 900 },
+  "size": { "width": 1580, "height": 980 },
   "center": true,
   "enabled": true,
   "last": { "action": "restore", "source": "remembered", "at": 0 },
@@ -167,7 +167,7 @@ the Connection `server-response` envelope, with business failures returned as
 
 The `dsh_window_size` agent tool shares the same dispatcher and controller:
 `{"action":"status"}` reads status and
-`{"action":"apply","width":1440,"height":900}` applies and remembers a size.
+`{"action":"apply","width":1580,"height":980}` applies and remembers a size.
 
 ## Files
 
@@ -207,7 +207,7 @@ or deleting a checkout after installing a local directory, leaving a broken
 `link:` dependency. Retrying dependency installation cannot restore missing source.
 
 In **Plugins**, find `dsh-window-size` (it may be marked as not running), choose
-**Remove**, then **Add plugin** with the `v1.2.1` Release package above. Saved sizes
+**Remove**, then **Add plugin** with the `v1.2.2` Release package above. Saved sizes
 and preferences remain available. Refresh the page and open **Settings → Window size**.
 Local directory installations require keeping the directory and its `package.json`.
 

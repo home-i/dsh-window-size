@@ -1,5 +1,17 @@
 # 更新记录 / Changelog
 
+## 1.2.2
+
+- 将默认窗口尺寸从 `1440 × 900` 统一改为 `1580 × 980`，作为后续版本的默认标准。
+- 内置回退值与 bundle 默认配置保持一致；首次启动和「恢复默认」使用新标准，已有记录与自定义配置继续生效。
+- 同步中英文说明、配置示例、工具示例及默认尺寸测试。
+
+English:
+
+- Make `1580 × 980` the standard default window size, replacing `1440 × 900`.
+- Align built-in fallback values and bundle configuration; first launch and Restore default use the new standard while saved sizes and custom configuration remain effective.
+- Update both READMEs, configuration and tool examples, and the existing default-size test.
+
 ## 1.2.1
 
 - 设置页改用与 DSH 官方「通用设置」一致的页面标题、分组标题、主题卡片、细分隔线和行间距。

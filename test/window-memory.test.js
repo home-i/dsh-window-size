@@ -15,7 +15,7 @@ test('status defaults and first-run recorded size follow the effective configura
     get(_target, method) { assert.fail(`the test must not access window API ${String(method)}`) },
   })
   const cases = [
-    { name: 'built-in defaults', options: {}, size: { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT }, center: true, enabled: true },
+    { name: 'built-in defaults', options: {}, size: { width: 1580, height: 980 }, center: true, enabled: true },
     { name: 'configured defaults and flags', options: { width: 1260, height: 820, center: false, enabled: false }, size: { width: 1260, height: 820 }, center: false, enabled: false },
     { name: 'rounded configuration', options: { width: 1259.6, height: 820.4 }, size: { width: 1260, height: 820 }, center: true, enabled: true },
     { name: 'minimum configuration', options: { width: 1, height: 2 }, size: { width: MIN_WIDTH, height: MIN_HEIGHT }, center: true, enabled: true },

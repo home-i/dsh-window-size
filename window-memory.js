@@ -16,8 +16,8 @@ import { isDesktopHost, loadWindowApi } from './win32.js'
 export const MIN_WIDTH = 520
 export const MIN_HEIGHT = 600
 /** First-run size used when nothing was configured or recorded. */
-export const DEFAULT_WIDTH = 1440
-export const DEFAULT_HEIGHT = 900
+export const DEFAULT_WIDTH = 1580
+export const DEFAULT_HEIGHT = 980
 /** How often to look for a window that does not exist yet. */
 const FIND_INTERVAL_MS = 250
 /** Give up waiting when the shell never creates its window. */
